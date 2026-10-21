@@ -1,0 +1,61 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Splat: configure",
+      "type": "shell",
+      "command": "cmake -S . -B build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Splat: build (release)",
+      "type": "shell",
+      "command": "cmake --build build --config Release --parallel",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": ["$msCompile", "$gcc"]
+    },
+    {
+      "label": "Splat: test",
+      "type": "shell",
+      "command": "./build/Release/splat_tests -v",
+      "group": { "kind": "test", "isDefault": true },
+      "dependsOn": "Splat: build (release)",
+      "problemMatcher": []
+    },
+    {
+      "label": "Splat: download datasets and COLMAP",
+      "type": "shell",
+      "command": "python scripts/fetch_data.py",
+      "problemMatcher": []
+    },
+    {
+      "label": "Splat: train Truck (30k, with evaluation)",
+      "type": "shell",
+      "command": "./build/Release/splat train data/tandt/truck --eval --out output/truck",
+      "problemMatcher": []
+    },
+    {
+      "label": "Splat: reconstruct a video (phone capture)",
+      "type": "shell",
+      "command": ".venv/Scripts/python scripts/reconstruct.py \"${input:video}\" --name ${input:name}",
+      "problemMatcher": []
+    },
+    {
+      "label": "Splat: web viewer (http://localhost:8000/web/)",
+      "type": "shell",
+      "command": "python -m http.server 8000",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Splat: train on Anvil (7k, Truck)",
+      "type": "shell",
+      "command": "../Anvil/.venv/Scripts/python python/train_anvil.py data/tandt/truck --iters 7000 --eval --out output/truck_anvil",
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    { "id": "video", "type": "promptString", "description": "Video file or image folder" },
+    { "id": "name", "type": "promptString", "description": "Model name", "default": "capture" }
+  ]
+}

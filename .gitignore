@@ -1,0 +1,23 @@
+# Build output
+/build/
+/build-*/
+CMakeUserPresets.json
+
+# Downloaded data and tools (scripts/fetch_data.py), training outputs
+/data/
+/third_party/
+/output/
+/output_*.log
+/web/models/
+
+# Python
+/.venv/
+__pycache__/
+
+# Editors and OS
+.vs/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+/build2/

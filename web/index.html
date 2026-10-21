@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Splat viewer</title>
+<style>
+  :root {
+    --bg: #0d0f12;
+    --panel: rgba(18, 21, 26, 0.86);
+    --text: #e8eaed;
+    --muted: #9aa0a6;
+    --accent: #7cc4ff;
+    --border: rgba(255, 255, 255, 0.10);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .panel { position: fixed; top: 12px; left: 12px; width: 280px; max-width: calc(100vw - 24px); background: var(--panel); border: 1px solid var(--border);
+           border-radius: 10px; padding: 12px 14px; backdrop-filter: blur(8px); }
+  .panel h1 { font-size: 15px; margin: 0 0 2px; letter-spacing: 0.02em; }
+  .panel .sub { color: var(--muted); margin-bottom: 10px; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  .row label { color: var(--muted); min-width: 78px; }
+  select, button, input[type=text] { background: #1c2128; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font: inherit; }
+  button { cursor: pointer; }
+  button:hover, select:hover { border-color: var(--accent); }
+  .stats { font-variant-numeric: tabular-nums; color: var(--muted); margin-top: 8px; white-space: pre-line; }
+  .help { color: var(--muted); font-size: 12px; margin-top: 8px; border-top: 1px solid var(--border); padding-top: 8px; }
+  .drop { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; font-size: 20px; background: rgba(13, 15, 18, 0.8);
+          border: 3px dashed var(--accent); pointer-events: none; }
+  .drop.on { display: flex; }
+  .center { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; color: var(--muted); font-size: 15px; text-align: center; padding: 20px; }
+  .hidden { display: none !important; }
+  #toggle { position: fixed; top: 12px; right: 12px; }
+  @media (max-width: 600px) { .panel { width: calc(100vw - 24px); } .help { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div class="center" id="message">Drop a Gaussian splat (.ply, .splatw or .splat) here,<br>or open one with the button.</div>
+<div class="drop" id="drop">Drop the file to view it</div>
+<button id="toggle" title="Show or hide the panel">☰</button>
+<div class="panel" id="panel">
+  <h1>Splat viewer</h1>
+  <div class="sub">3D Gaussian splatting, WebGL2</div>
+  <div class="row"><button id="open">Open file…</button><input type="file" id="file" accept=".ply,.splatw,.splat" class="hidden"></div>
+  <div class="row" id="modelsRow"><label>Model</label><select id="models"></select></div>
+  <div class="row"><label>SH degree</label><select id="degree"></select></div>
+  <div class="row"><label>Background</label><select id="background"><option value="0,0,0">black</option><option value="1,1,1">white</option><option value="0.5,0.5,0.5">gray</option></select></div>
+  <div class="row" id="camRow"><label>Camera</label><select id="camera"></select></div>
+  <div class="row"><button id="shot">Screenshot</button><button id="full">Fullscreen</button></div>
+  <div class="stats" id="stats"></div>
+  <div class="help">Drag: orbit · Right drag / Shift+drag: pan · Wheel: zoom<br>WASD QE: fly (Shift: faster) · C: next dataset camera<br>Touch: one finger orbits, two fingers zoom and pan</div>
+</div>
+<script type="module">
+import { SplatViewer } from "./viewer.js";
+
+const $ = (id) => document.getElementById(id);
+const message = $("message");
+let viewer;
+try {
+  viewer = new SplatViewer($("canvas"));
+} catch (e) {
+  message.textContent = e.message;
+  throw e;
+}
+window.viewer = viewer;
+let lastLoad = "";
+
+viewer.onStats = (s) => {
+  $("stats").textContent = `${s.count.toLocaleString()} Gaussians · ${s.fps} fps\n${s.width}×${s.height} · sort ${s.sortMs.toFixed(0)} ms${lastLoad ? "\n" + lastLoad : ""}`;
+};
+
+function setDegrees(max) {
+  const sel = $("degree");
+  sel.innerHTML = "";
+  for (let d = 0; d <= max; d++) sel.add(new Option(String(d), String(d), d === max, d === max));
+}
+
+async function loadCameras(url) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return false;
+    const cams = await res.json();
+    viewer.setCameras(cams);
+    const sel = $("camera");
+    sel.innerHTML = "";
+    cams.forEach((c, i) => sel.add(new Option(c.name, String(i))));
+    $("camRow").classList.remove("hidden");
+    return true;
+  } catch { return false; }
+}
+
+async function loadModel(url, camerasUrl) {
+  message.classList.remove("hidden");
+  message.textContent = "Loading…";
+  try {
+    if (camerasUrl) await loadCameras(camerasUrl);
+    const info = await viewer.loadUrl(url, (got, total) => {
+      message.textContent = total ? `Loading ${(got / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB` : `Loading ${(got / 1e6).toFixed(1)} MB`;
+    });
+    setDegrees(info.degree);
+    lastLoad = `${url.split("/").pop()} · parsed in ${info.ms.toFixed(0)} ms`;
+    message.classList.add("hidden");
+  } catch (e) {
+    message.textContent = "Could not load the model: " + e.message;
+  }
+}
+
+async function loadFile(file) {
+  message.classList.remove("hidden");
+  message.textContent = `Reading ${file.name}…`;
+  try {
+    const info = viewer.loadBuffer(await file.arrayBuffer(), file.name);
+    setDegrees(info.degree);
+    lastLoad = `${file.name} · parsed in ${info.ms.toFixed(0)} ms`;
+    message.classList.add("hidden");
+  } catch (e) {
+    message.textContent = "Could not read the file: " + e.message;
+  }
+}
+
+$("open").onclick = () => $("file").click();
+$("file").onchange = (e) => e.target.files[0] && loadFile(e.target.files[0]);
+$("degree").onchange = (e) => { viewer.degree = Number(e.target.value); };
+$("background").onchange = (e) => { viewer.background = e.target.value.split(",").map(Number); };
+$("camera").onchange = (e) => viewer.goToCamera(Number(e.target.value));
+viewer.onCamera = (i) => { $("camera").value = String(i); };
+$("toggle").onclick = () => $("panel").classList.toggle("hidden");
+if (window.innerWidth < 600) $("panel").classList.add("hidden");  // phones: the model first, the menu on demand
+$("full").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+$("shot").onclick = () => {
+  const a = document.createElement("a");
+  a.download = "splat.png";
+  a.href = $("canvas").toDataURL("image/png");
+  a.click();
+};
+window.addEventListener("dragover", (e) => { e.preventDefault(); $("drop").classList.add("on"); });
+window.addEventListener("dragleave", () => $("drop").classList.remove("on"));
+window.addEventListener("drop", (e) => {
+  e.preventDefault();
+  $("drop").classList.remove("on");
+  const f = e.dataTransfer.files[0];
+  if (f) loadFile(f);
+});
+
+// Models published next to the viewer (models/index.json: [{name, file, cameras}]), or ?model=...&cameras=...
+const params = new URLSearchParams(location.search);
+$("camRow").classList.add("hidden");
+// Your own reconstructions (scripts/reconstruct.py fills models/), then the demo shipped with the repository.
+let models = [];
+for (const list of ["models/index.json", "demo/index.json"]) {
+  try {
+    const res = await fetch(list);
+    if (res.ok) models = models.concat(await res.json());
+  } catch {}
+}
+const sel = $("models");
+if (models.length) {
+  models.forEach((m, i) => sel.add(new Option(m.name, String(i))));
+  sel.onchange = () => { const m = models[Number(sel.value)]; loadModel(m.file, m.cameras); };
+} else {
+  $("modelsRow").classList.add("hidden");
+}
+if (params.get("model")) {
+  // A model given in the URL: list it first in the menu.
+  const url = params.get("model");
+  models.unshift({ name: url.split("/").pop(), file: url, cameras: params.get("cameras") });
+  sel.innerHTML = "";
+  models.forEach((m, i) => sel.add(new Option(m.name, String(i))));
+  $("modelsRow").classList.remove("hidden");
+  sel.onchange = () => { const m = models[Number(sel.value)]; loadModel(m.file, m.cameras); };
+  loadModel(url, params.get("cameras"));
+}
+else if (models.length) loadModel(models[0].file, models[0].cameras);
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "cmake.buildDirectory": "${workspaceFolder}/build",
+  "C_Cpp.default.cppStandard": "c++20",
+  "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
+  "files.associations": { "*.cu": "cuda-cpp", "*.h": "cpp" },
+  "files.exclude": { "build*": true },
+  "search.exclude": { "build*": true, "data": true, "output": true, "third_party": true }
+}
