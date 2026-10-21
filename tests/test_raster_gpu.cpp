@@ -117,7 +117,8 @@ TEST(gpu_rasterizer_matches_reference) {
         std::uniform_real_distribution<double> u(-1, 1);
         std::vector<double> w(img_ref.size());
         for (double& x : w) x = u(rng);
-        std::vector<float> wf(w.begin(), w.end());
+        std::vector<float> wf(w.size());
+        for (size_t i = 0; i < w.size(); i++) wf[i] = float(w[i]);
         auto gref = ref.backward(camd, gd, w);
         DeviceArray<float> dimg;
         dimg.upload(wf);
