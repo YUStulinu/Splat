@@ -279,3 +279,7 @@ tests         C++ tests (gradient checks, GPU against reference, I/O, training)
 ## License
 
 MIT. The datasets, COLMAP, and the FlightHelmet model used in the synthetic capture (Khronos glTF sample assets) have their own licenses and are not part of this repository.
+
+---
+
+[Commit history](https://github.com/YUStulinu/Splat/commits/main/) · [Contributors](https://github.com/YUStulinu/Splat/graphs/contributors)
