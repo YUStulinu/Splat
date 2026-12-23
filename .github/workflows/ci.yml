@@ -25,7 +25,7 @@ jobs:
 
   cuda:
     # Compiles the CUDA rasterizer, the trainer and the C API (no GPU to run them on).
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: Jimver/cuda-toolkit@v0.2.19
